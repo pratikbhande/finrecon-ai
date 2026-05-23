@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinRecon AI — Financial Reconciliation</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <nav class="top-nav">
+        <div class="nav-brand">
+            <span class="brand-icon">&#9670;</span>
+            <span class="brand-text">FinRecon AI</span>
+            <span class="brand-tag">v2.0</span>
+        </div>
+        <div class="nav-tabs">
+            <button class="nav-tab active" data-page="dashboard">Dashboard</button>
+            <button class="nav-tab" data-page="developer">Developer Console</button>
+        </div>
+        <div class="nav-status">
+            <span class="ws-indicator disconnected" id="ws-status">&#9679;</span>
+            <span class="ws-label" id="ws-label">Disconnected</span>
+        </div>
+    </nav>
+
+    <main id="dashboard-page" class="page active">
+        <div class="page-header">
+            <h1>Exception Resolution Dashboard</h1>
+            <p class="subtitle">Process and resolve financial reconciliation exceptions</p>
+        </div>
+
+        <!-- Exception Input Section -->
+        <section class="card" id="exception-input-section">
+            <div class="card-header">
+                <h2>Select or Enter Exception</h2>
+            </div>
+            <div class="card-body">
+                <div class="input-group">
+                    <label for="sample-select">Sample Exceptions</label>
+                    <select id="sample-select">
+                        <option value="">— Select a sample exception —</option>
+                    </select>
+                </div>
+                <div class="divider-text">or enter custom data</div>
+                <form id="exception-form" class="exception-form">
+                    <div class="form-grid">
+                        <div class="input-group">
+                            <label for="exc-id">Exception ID</label>
+                            <input type="text" id="exc-id" placeholder="EXC-2024-001">
+                        </div>
+                        <div class="input-group">
+                            <label for="exc-invoice-id">Invoice ID</label>
+                            <input type="text" id="exc-invoice-id" placeholder="INV-2024-4892">
+                        </div>
+                        <div class="input-group">
+                            <label for="exc-invoice-amount">Invoice Amount (INR)</label>
+                            <input type="number" id="exc-invoice-amount" step="0.01" placeholder="525000.00">
+                        </div>
+                        <div class="input-group">
+                            <label for="exc-payment-amount">Payment Amount (INR)</label>
+                            <input type="number" id="exc-payment-amount" step="0.01" placeholder="509250.00">
+                        </div>
+                        <div class="input-group">
+                            <label for="exc-vendor-name">Vendor Name</label>
+                            <input type="text" id="exc-vendor-name" placeholder="Tata Consultancy Services">
+                        </div>
+                        <div class="input-group">
+                            <label for="exc-vendor-id">Vendor ID</label>
+                            <input type="text" id="exc-vendor-id" placeholder="V-200">
+                        </div>
+                        <div class="input-group">
+                            <label for="exc-txn-ref">Transaction Ref</label>
+                            <input type="text" id="exc-txn-ref" placeholder="TXN-HDFC-20241108-445">
+                        </div>
+                        <div class="input-group">
+                            <label for="exc-invoice-date">Invoice Date</label>
+                            <input type="date" id="exc-invoice-date">
+                        </div>
+                        <div class="input-group">
+                            <label for="exc-payment-date">Payment Date</label>
+                            <input type="date" id="exc-payment-date">
+                        </div>
+                        <div class="input-group">
+                            <label for="exc-payment-terms">Payment Terms</label>
+                            <input type="text" id="exc-payment-terms" placeholder="Net 30">
+                        </div>
+                        <div class="input-group">
+                            <label for="exc-currency">Currency</label>
+                            <input type="text" id="exc-currency" value="INR" placeholder="INR">
+                        </div>
+                        <div class="input-group">
+                            <label for="exc-prompt-version">Prompt Version</label>
+                            <select id="exc-prompt-version">
+                                <option value="v1" selected>v1 — Domain-Rich</option>
+                                <option value="v2">v2 — Concise</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="process-btn">
+                        <span class="btn-icon">&#9654;</span> Process Exception
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- Pipeline Stepper -->
+        <section class="card hidden" id="pipeline-section">
+            <div class="card-header">
+                <h2>Pipeline Progress</h2>
+                <span class="trace-id-badge" id="current-trace-id"></span>
+            </div>
+            <div class="card-body">
+                <div class="pipeline-stepper" id="pipeline-stepper"></div>
+            </div>
+        </section>
+
+        <!-- HITL Review Card -->
+        <section class="card hidden" id="hitl-section">
+            <div class="card-header hitl-header">
+                <h2>&#9888; Human Review Required</h2>
+            </div>
+            <div class="card-body" id="hitl-content"></div>
+        </section>
+
+        <!-- Resolution Result -->
+        <section class="card hidden" id="result-section">
+            <div class="card-header">
+                <h2>Resolution Result</h2>
+            </div>
+            <div class="card-body" id="result-content"></div>
+        </section>
+
+        <!-- Recent Resolutions -->
+        <section class="card" id="recent-section">
+            <div class="card-header">
+                <h2>Recent Resolutions</h2>
+            </div>
+            <div class="card-body">
+                <table class="data-table" id="recent-table">
+                    <thead>
+                        <tr>
+                            <th>Trace ID</th>
+                            <th>Exception</th>
+                            <th>Action</th>
+                            <th>Confidence</th>
+                            <th>Status</th>
+                            <th>Cost</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recent-tbody"></tbody>
+                </table>
+                <p class="empty-state" id="recent-empty">No resolutions yet. Process an exception to get started.</p>
+            </div>
+        </section>
+    </main>
+
+    <main id="developer-page" class="page">
+        <div class="page-header">
+            <h1>Developer Console</h1>
+            <p class="subtitle">Traces, audit logs, evaluation, and cost analysis</p>
+        </div>
+
+        <div class="dev-tabs">
+            <button class="dev-tab active" data-tab="traces">Traces</button>
+            <button class="dev-tab" data-tab="audit">Audit Log</button>
+            <button class="dev-tab" data-tab="eval">Evaluation</button>
+            <button class="dev-tab" data-tab="cost">Cost Dashboard</button>
+        </div>
+
+        <!-- Traces Tab -->
+        <section class="dev-panel active" id="traces-panel">
+            <div class="panel-toolbar">
+                <button class="btn btn-secondary" id="refresh-traces">Refresh</button>
+            </div>
+            <table class="data-table" id="traces-table">
+                <thead>
+                    <tr>
+                        <th>Trace ID</th>
+                        <th>Exception</th>
+                        <th>Status</th>
+                        <th>Confidence</th>
+                        <th>Tokens</th>
+                        <th>Cost</th>
+                        <th>Time</th>
+                    </tr>
+                </thead>
+                <tbody id="traces-tbody"></tbody>
+            </table>
+            <p class="empty-state" id="traces-empty">No traces recorded yet.</p>
+            <div id="trace-detail" class="trace-detail hidden"></div>
+        </section>
+
+        <!-- Audit Log Tab -->
+        <section class="dev-panel" id="audit-panel">
+            <div class="panel-toolbar">
+                <div class="filter-group">
+                    <label>Risk Level:</label>
+                    <select id="audit-risk-filter">
+                        <option value="">All</option>
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Reviewer:</label>
+                    <select id="audit-reviewer-filter">
+                        <option value="">All</option>
+                        <option value="system">System</option>
+                        <option value="human">Human</option>
+                    </select>
+                </div>
+                <button class="btn btn-secondary" id="refresh-audit">Refresh</button>
+            </div>
+            <table class="data-table" id="audit-table">
+                <thead>
+                    <tr>
+                        <th>Audit ID</th>
+                        <th>Exception</th>
+                        <th>Decision</th>
+                        <th>Risk</th>
+                        <th>Reviewer</th>
+                        <th>Summary</th>
+                    </tr>
+                </thead>
+                <tbody id="audit-tbody"></tbody>
+            </table>
+            <p class="empty-state" id="audit-empty">No audit entries yet.</p>
+        </section>
+
+        <!-- Evaluation Tab -->
+        <section class="dev-panel" id="eval-panel">
+            <div class="panel-toolbar">
+                <select id="eval-version-select">
+                    <option value="v1">v1 — Domain-Rich</option>
+                    <option value="v2">v2 — Concise</option>
+                </select>
+                <button class="btn btn-primary" id="run-eval-btn">Run Benchmark</button>
+                <button class="btn btn-secondary" id="refresh-eval">Past Results</button>
+            </div>
+            <div id="eval-metrics" class="metrics-row hidden"></div>
+            <table class="data-table hidden" id="eval-table">
+                <thead>
+                    <tr>
+                        <th>Exception</th>
+                        <th>Expected</th>
+                        <th>Actual</th>
+                        <th>Match</th>
+                        <th>Confidence</th>
+                    </tr>
+                </thead>
+                <tbody id="eval-tbody"></tbody>
+            </table>
+            <div id="past-evals"></div>
+            <p class="empty-state" id="eval-empty">Run a benchmark to see results.</p>
+        </section>
+
+        <!-- Cost Dashboard Tab -->
+        <section class="dev-panel" id="cost-panel">
+            <div class="panel-toolbar">
+                <button class="btn btn-secondary" id="refresh-cost">Refresh</button>
+            </div>
+            <div class="metrics-row" id="cost-metrics"></div>
+            <h3 class="section-title">Agent Breakdown</h3>
+            <table class="data-table" id="cost-table">
+                <thead>
+                    <tr>
+                        <th>Agent</th>
+                        <th>Input Tokens</th>
+                        <th>Output Tokens</th>
+                        <th>Calls</th>
+                        <th>Avg Latency</th>
+                        <th>Cache Created</th>
+                        <th>Cache Read</th>
+                    </tr>
+                </thead>
+                <tbody id="cost-tbody"></tbody>
+            </table>
+            <p class="empty-state" id="cost-empty">No cost data available yet.</p>
+        </section>
+    </main>
+
+    <script src="/js/components.js"></script>
+    <script src="/js/dashboard.js"></script>
+    <script src="/js/developer.js"></script>
+    <script src="/js/app.js"></script>
+</body>
+</html>
