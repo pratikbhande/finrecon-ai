@@ -65,12 +65,26 @@ async def get_cost_dashboard() -> dict:
     if total_cache_creation + total_cache_read > 0:
         cache_hit_rate = total_cache_read / (total_cache_creation + total_cache_read)
 
+    breakdown = {}
+    for a in agent_stats:
+        name = a.get("agent_name", "unknown")
+        breakdown[name] = {
+            "input_tokens": a.get("total_input", 0) or 0,
+            "output_tokens": a.get("total_output", 0) or 0,
+            "calls": a.get("call_count", 0) or 0,
+            "avg_latency_ms": a.get("avg_latency", 0) or 0,
+            "cache_creation_tokens": a.get("total_cache_creation", 0) or 0,
+            "cache_read_tokens": a.get("total_cache_read", 0) or 0,
+        }
+
     return {
+        "total_tokens": total_input + total_output,
         "total_input_tokens": total_input,
         "total_output_tokens": total_output,
         "total_cost_usd": round(total_cost, 4),
+        "total_calls": len(traces),
         "total_exceptions": len(traces),
         "avg_cost_per_exception": round(total_cost / len(traces), 4) if traces else 0,
         "cache_hit_rate": round(cache_hit_rate, 3),
-        "agent_breakdown": agent_stats,
+        "agent_breakdown": breakdown,
     }

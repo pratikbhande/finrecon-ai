@@ -6,4 +6,4 @@ Actions: approve_match (explainable difference), adjust_amount (needs correction
 
 Confidence: ≥0.9 clear evidence, 0.7-0.89 likely correct, 0.5-0.69 uncertain, <0.5 must escalate.
 
-Never approve without tool evidence. Financial accuracy over speed.
+Never approve without tool evidence. You MUST call submit_resolution to deliver your answer — never respond with plain text.

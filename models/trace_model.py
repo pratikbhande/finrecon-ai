@@ -24,7 +24,7 @@ class ConfidenceBreakdown(BaseModel):
 class ToolCallRecord(BaseModel):
     tool: str
     input: dict
-    output: dict
+    output: dict | list = Field(default_factory=dict)
     latency_ms: int = 0
 
 

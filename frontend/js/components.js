@@ -9,8 +9,7 @@ const Components = {
     ],
 
     createPipelineStepper() {
-        const container = document.createElement('div');
-        container.className = 'pipeline-stepper';
+        const fragment = document.createDocumentFragment();
         this.STEPS.forEach((s, i) => {
             const step = document.createElement('div');
             step.className = 'step';
@@ -23,15 +22,15 @@ const Components = {
             label.textContent = s.label;
             step.appendChild(dot);
             step.appendChild(label);
-            container.appendChild(step);
+            fragment.appendChild(step);
             if (i < this.STEPS.length - 1) {
                 const conn = document.createElement('div');
                 conn.className = 'step-connector';
                 conn.id = `conn-${s.num}`;
-                container.appendChild(conn);
+                fragment.appendChild(conn);
             }
         });
-        return container;
+        return fragment;
     },
 
     updateStepperStatus(stepNum, status) {
@@ -150,14 +149,17 @@ const Components = {
             card.appendChild(evDiv);
         }
 
-        if (result.confidence_breakdown) {
+        const resCbFactors = result.confidence_breakdown
+            ? (result.confidence_breakdown.factors || result.confidence_breakdown)
+            : null;
+        if (resCbFactors && typeof resCbFactors === 'object' && Object.keys(resCbFactors).length) {
             const cbDiv = document.createElement('div');
             cbDiv.className = 'resolution-field full-width';
             const cbLbl = document.createElement('span');
             cbLbl.className = 'field-label';
             cbLbl.textContent = 'Confidence Breakdown';
             cbDiv.appendChild(cbLbl);
-            cbDiv.appendChild(this.createConfidenceBars(result.confidence_breakdown));
+            cbDiv.appendChild(this.createConfidenceBars(resCbFactors));
             card.appendChild(cbDiv);
         }
         return card;
@@ -208,8 +210,11 @@ const Components = {
         reasonP.textContent = `Reasoning: ${ai.reasoning || ''}`;
         card.appendChild(reasonP);
 
-        if (data.confidence_breakdown) {
-            card.appendChild(this.createConfidenceBars(data.confidence_breakdown));
+        const cbFactors = data.confidence_breakdown
+            ? (data.confidence_breakdown.factors || data.confidence_breakdown)
+            : null;
+        if (cbFactors && typeof cbFactors === 'object' && Object.keys(cbFactors).length) {
+            card.appendChild(this.createConfidenceBars(cbFactors));
         }
 
         const actions = document.createElement('div');

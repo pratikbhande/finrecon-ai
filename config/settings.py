@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     classifier_model: str = "claude-haiku-4-5-20251001"
     resolver_model: str = "claude-sonnet-4-20250514"
 
-    max_agent_rounds: int = 5
+    max_agent_rounds: int = 10
     temperature: float = 0.0
     max_tokens: int = 1024
     thinking_budget_tokens: int = 10000

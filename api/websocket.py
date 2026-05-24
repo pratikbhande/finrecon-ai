@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from fastapi import WebSocket, WebSocketDisconnect
@@ -42,6 +43,8 @@ async def handle_pipeline_ws(ws: WebSocket, client_id: str) -> None:
     async def send_fn(data: dict) -> None:
         await manager.send(client_id, data)
 
+    pipeline_task: asyncio.Task | None = None
+
     try:
         while True:
             raw = await ws.receive_text()
@@ -49,18 +52,31 @@ async def handle_pipeline_ws(ws: WebSocket, client_id: str) -> None:
 
             if msg.get("type") == "process_exception":
                 exception = msg["exception"]
-                client = AsyncAnthropic()
-                processor = ExceptionProcessor(
-                    client,
-                    prompt_version=msg.get("prompt_version", settings.prompt_version),
-                    hitl_handler=hitl_handler,
-                    send_fn=send_fn,
+                prompt_version = msg.get("prompt_version", settings.prompt_version)
+
+                async def run_pipeline(exc: dict, pv: str) -> None:
+                    client = AsyncAnthropic(
+                        api_key=settings.anthropic_api_key,
+                        base_url="https://api.anthropic.com",
+                    )
+                    processor = ExceptionProcessor(
+                        client,
+                        prompt_version=pv,
+                        hitl_handler=hitl_handler,
+                        send_fn=send_fn,
+                    )
+                    try:
+                        await processor.process(exc)
+                    except Exception as e:
+                        logger.error("Pipeline error: %s", e)
+                        await send_fn({"type": "pipeline_error", "error": str(e)})
+
+                if pipeline_task and not pipeline_task.done():
+                    pipeline_task.cancel()
+
+                pipeline_task = asyncio.create_task(
+                    run_pipeline(exception, prompt_version)
                 )
-                try:
-                    await processor.process(exception)
-                except Exception as e:
-                    logger.error("Pipeline error: %s", e)
-                    await send_fn({"type": "error", "message": str(e)})
 
             elif msg.get("type") == "hitl_decision":
                 trace_id = msg.get("trace_id")
@@ -73,7 +89,11 @@ async def handle_pipeline_ws(ws: WebSocket, client_id: str) -> None:
                 hitl_handler.submit_decision(trace_id, decision)
 
     except WebSocketDisconnect:
+        if pipeline_task and not pipeline_task.done():
+            pipeline_task.cancel()
         manager.disconnect(client_id)
     except Exception as e:
         logger.error("WebSocket error: %s", e)
+        if pipeline_task and not pipeline_task.done():
+            pipeline_task.cancel()
         manager.disconnect(client_id)

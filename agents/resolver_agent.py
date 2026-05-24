@@ -56,7 +56,6 @@ class ResolverAgent(BaseAgent):
         cache_read_total = 0
         tools_called: list[str] = []
         tool_call_records: list[dict] = []
-        thinking_text_parts: list[str] = []
         last_request_id = ""
         all_pii_redacted: list[str] = []
 
@@ -68,7 +67,6 @@ class ResolverAgent(BaseAgent):
                     model=self.model,
                     max_tokens=16000,
                     temperature=0,
-                    thinking={"type": "enabled", "budget_tokens": settings.thinking_budget_tokens},
                     system=[{"type": "text", "text": self.system_prompt, "cache_control": {"type": "ephemeral"}}],
                     tools=self.tools,
                     messages=messages,
@@ -86,9 +84,9 @@ class ResolverAgent(BaseAgent):
             cache_read_total += getattr(usage, "cache_read_input_tokens", 0) or 0
             last_request_id = response._request_id
 
-            for block in response.content:
-                if block.type == "thinking":
-                    thinking_text_parts.append(block.thinking)
+            block_types = [b.type for b in response.content]
+            tool_names = [b.name for b in response.content if b.type == "tool_use"]
+            logger.info("Round %d: stop_reason=%s blocks=%s tools=%s", rounds, response.stop_reason, block_types, tool_names)
 
             if response.stop_reason == "end_turn":
                 text_blocks = [b for b in response.content if b.type == "text"]
@@ -101,7 +99,7 @@ class ResolverAgent(BaseAgent):
                     result["cache_read_tokens"] = cache_read_total
                     result["agent_rounds"] = rounds
                     result["request_id"] = last_request_id
-                    result["thinking_text"] = "\n\n".join(thinking_text_parts)
+                    result["thinking_text"] = ""
                     result["pii_fields_redacted"] = all_pii_redacted
                     return result
 
@@ -124,7 +122,7 @@ class ResolverAgent(BaseAgent):
                         result["cache_read_tokens"] = cache_read_total
                         result["agent_rounds"] = rounds
                         result["request_id"] = last_request_id
-                        result["thinking_text"] = "\n\n".join(thinking_text_parts)
+                        result["thinking_text"] = ""
                         result["pii_fields_redacted"] = all_pii_redacted
                         return result
 
@@ -188,6 +186,6 @@ class ResolverAgent(BaseAgent):
             "cache_read_tokens": cache_read_total,
             "agent_rounds": rounds,
             "request_id": last_request_id,
-            "thinking_text": "\n\n".join(thinking_text_parts),
+            "thinking_text": "",
             "pii_fields_redacted": all_pii_redacted,
         }

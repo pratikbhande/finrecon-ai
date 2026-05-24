@@ -95,7 +95,7 @@ const Dashboard = {
             auditor: 6,
         };
 
-        const stepNum = stepMap[data.agent] || stepMap[data.step];
+        const stepNum = stepMap[data.agent] || stepMap[data.step] || data.step;
         if (!stepNum) return;
 
         if (data.trace_id) {
@@ -117,19 +117,19 @@ const Dashboard = {
         container.textContent = '';
 
         const card = Components.createHITLReviewCard(data, (decision) => {
-            this.submitHITLDecision(data.exception_id || data.exception?.id, decision);
+            this.submitHITLDecision(data.trace_id, decision);
         });
         container.appendChild(card);
 
         Components.updateStepperStatus(5, 'active');
     },
 
-    submitHITLDecision(exceptionId, decision) {
+    submitHITLDecision(traceId, decision) {
         if (!App.ws || App.ws.readyState !== WebSocket.OPEN) return;
 
         App.ws.send(JSON.stringify({
             type: 'hitl_decision',
-            exception_id: exceptionId,
+            trace_id: traceId,
             decision: decision.decision,
             action: decision.action,
             notes: decision.notes || '',

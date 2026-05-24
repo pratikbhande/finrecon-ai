@@ -109,12 +109,15 @@ const App = {
                 Dashboard.handleHITLReview(msg);
                 break;
             case 'pipeline_completed':
-                Dashboard.handlePipelineComplete(msg);
+                Dashboard.handlePipelineComplete(msg.result || msg);
                 break;
             case 'pipeline_error':
+            case 'error':
                 Dashboard.handlePipelineError(msg);
                 break;
             case 'hitl_decision_ack':
+            case 'hitl_acknowledged':
+            case 'tool_called':
                 break;
             default:
                 console.log('Unknown message type:', msg.type, msg);

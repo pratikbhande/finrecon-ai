@@ -3,6 +3,8 @@ const Developer = {
         this.bindTabs();
         this.bindRefreshButtons();
         this.bindEvalControls();
+        this.loadTraces();
+        this.loadCost();
     },
 
     bindTabs() {
@@ -13,6 +15,10 @@ const Developer = {
                 tab.classList.add('active');
                 const panel = document.getElementById(tab.dataset.tab + '-panel');
                 if (panel) panel.classList.add('active');
+
+                const loaders = { traces: 'loadTraces', audit: 'loadAudit', cost: 'loadCost', eval: 'loadPastEvals' };
+                const fn = loaders[tab.dataset.tab];
+                if (fn) this[fn]();
             });
         });
     },
@@ -31,8 +37,8 @@ const Developer = {
     async loadTraces() {
         try {
             const resp = await fetch('/api/traces?limit=50');
-            const traces = await resp.json();
-            this.renderTraces(traces);
+            const data = await resp.json();
+            this.renderTraces(data.traces || data || []);
         } catch (err) {
             console.error('Failed to load traces:', err);
         }
@@ -59,8 +65,8 @@ const Developer = {
             const cells = [
                 { text: t.trace_id || '', cls: 'mono' },
                 { text: t.exception_id || '' },
-                { badge: t.status },
-                { text: (t.confidence_score || 0).toFixed(3), cls: 'mono' },
+                { badge: t.final_status || t.status || '' },
+                { text: (t.final_confidence || t.confidence_score || 0).toFixed(3), cls: 'mono' },
                 { text: Components.formatTokens((t.total_input_tokens || 0) + (t.total_output_tokens || 0)) },
                 { text: '$' + (t.total_cost_usd || 0).toFixed(4), cls: 'mono' },
                 { text: t.created_at ? new Date(t.created_at).toLocaleString() : '' },
