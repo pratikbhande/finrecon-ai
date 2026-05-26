@@ -2,7 +2,15 @@ from collections import Counter
 
 from fastapi import APIRouter
 
+from config.settings import settings
 from db.database import get_db
+
+AGENT_MODEL_MAP = {
+    "orchestrator": settings.classifier_model,
+    "resolver": settings.resolver_model,
+    "confidence": settings.resolver_model,
+    "auditor": settings.resolver_model,
+}
 
 router = APIRouter()
 
@@ -66,16 +74,29 @@ async def get_cost_dashboard() -> dict:
         cache_hit_rate = total_cache_read / (total_cache_creation + total_cache_read)
 
     breakdown = {}
+    cost_without_cache = 0.0
     for a in agent_stats:
         name = a.get("agent_name", "unknown")
+        inp = a.get("total_input", 0) or 0
+        out = a.get("total_output", 0) or 0
+        cc = a.get("total_cache_creation", 0) or 0
+        cr = a.get("total_cache_read", 0) or 0
+        model = AGENT_MODEL_MAP.get(name, settings.resolver_model)
+        agent_cost = settings.calculate_cost(model, inp, out, cc, cr)
+        no_cache_cost = settings.calculate_cost(model, inp, out, 0, 0)
+        cost_without_cache += no_cache_cost
         breakdown[name] = {
-            "input_tokens": a.get("total_input", 0) or 0,
-            "output_tokens": a.get("total_output", 0) or 0,
+            "model": model,
+            "input_tokens": inp,
+            "output_tokens": out,
             "calls": a.get("call_count", 0) or 0,
-            "avg_latency_ms": a.get("avg_latency", 0) or 0,
-            "cache_creation_tokens": a.get("total_cache_creation", 0) or 0,
-            "cache_read_tokens": a.get("total_cache_read", 0) or 0,
+            "avg_latency_ms": round(a.get("avg_latency", 0) or 0, 1),
+            "cache_creation_tokens": cc,
+            "cache_read_tokens": cr,
+            "cost_usd": round(agent_cost, 6),
         }
+
+    cache_savings = round(cost_without_cache - total_cost, 6) if cost_without_cache > total_cost else 0.0
 
     return {
         "total_tokens": total_input + total_output,
@@ -86,5 +107,6 @@ async def get_cost_dashboard() -> dict:
         "total_exceptions": len(traces),
         "avg_cost_per_exception": round(total_cost / len(traces), 4) if traces else 0,
         "cache_hit_rate": round(cache_hit_rate, 3),
+        "cache_savings_usd": cache_savings,
         "agent_breakdown": breakdown,
     }

@@ -322,8 +322,8 @@ const Developer = {
 
         const metrics = [
             { label: 'Total Cost', value: '$' + (data.total_cost_usd || 0).toFixed(4), cls: '' },
-            { label: 'Total Tokens', value: Components.formatTokens(data.total_tokens || 0), cls: '' },
-            { label: 'Total Calls', value: String(data.total_calls || 0), cls: '' },
+            { label: 'Avg Cost/Exception', value: '$' + (data.avg_cost_per_exception || 0).toFixed(4), cls: '' },
+            { label: 'Cache Savings', value: '$' + (data.cache_savings_usd || 0).toFixed(4), cls: 'success' },
             { label: 'Cache Hit Rate', value: ((data.cache_hit_rate || 0) * 100).toFixed(1) + '%', cls: '' },
         ];
 
@@ -346,11 +346,14 @@ const Developer = {
 
         agents.forEach(([agent, stats]) => {
             const tr = document.createElement('tr');
+            const modelShort = (stats.model || '').replace('claude-', '').replace(/-\d+$/, '');
             const cells = [
                 agent,
+                modelShort,
                 Components.formatTokens(stats.input_tokens || 0),
                 Components.formatTokens(stats.output_tokens || 0),
                 String(stats.calls || 0),
+                '$' + (stats.cost_usd || 0).toFixed(4),
                 (stats.avg_latency_ms || 0).toFixed(0) + 'ms',
                 Components.formatTokens(stats.cache_creation_tokens || 0),
                 Components.formatTokens(stats.cache_read_tokens || 0),

@@ -20,7 +20,7 @@ class ExceptionProcessor:
     def __init__(
         self,
         client: anthropic.AsyncAnthropic,
-        prompt_version: str = "v1",
+        prompt_version: str = "",
         hitl_handler: HITLHandler | None = None,
         send_fn=None,
     ) -> None:

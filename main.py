@@ -136,7 +136,7 @@ async def run_demo() -> None:
     print_header()
 
     client = AsyncAnthropic()
-    processor = ExceptionProcessor(client, prompt_version="v1", enable_hitl=True)
+    processor = ExceptionProcessor(client, prompt_version="", enable_hitl=True)
 
     exceptions = load_sample_exceptions()
 

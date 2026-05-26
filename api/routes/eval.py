@@ -13,7 +13,7 @@ router = APIRouter()
 
 
 @router.post("/run")
-async def run_evaluation(prompt_version: str = "v1") -> dict:
+async def run_evaluation(prompt_version: str = "default") -> dict:
     client = AsyncAnthropic()
     evaluator = Evaluator(client, runs_per_version=1)
 

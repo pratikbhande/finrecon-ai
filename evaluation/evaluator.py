@@ -16,14 +16,9 @@ from evaluation.metrics import EvaluationMetrics
 console = Console()
 
 PROMPT_VERSIONS = {
-    "v1": "resolver_system.md",
-    "v2_concise": (
-        "You are a financial reconciliation analyst. Analyze payment exceptions and respond with JSON.\n\n"
-        "Output: {\"exception_id\": str, \"action\": \"approve_match|adjust_amount|escalate|reject\", "
-        "\"reasoning\": str, \"confidence_score\": 0-1, \"evidence\": [str], "
-        "\"suggested_adjustment\": number|null, \"requires_human_review\": bool}\n\n"
-        "Rules: confidence < 0.5 → escalate. Always check invoices, payments, and discount rules first."
-    ),
+    "default": "",
+    "v1": "v1",
+    "v2_concise": "v2",
 }
 
 
@@ -47,24 +42,32 @@ class Evaluator:
         exception: dict,
         prompt_version: str,
     ) -> dict:
-        orchestrator = OrchestratorAgent(self.client, prompt_version)
+        version_str = PROMPT_VERSIONS.get(prompt_version, prompt_version)
+        orchestrator = OrchestratorAgent(self.client, version_str)
         classification = await orchestrator.run(exception)
         exception["type"] = classification["category"]
 
-        resolver = ResolverAgent(self.client, prompt_version)
+        classifier_cost = settings.calculate_cost(
+            settings.classifier_model,
+            classification["tokens"]["input"],
+            classification["tokens"]["output"],
+            classification.get("cache_creation_tokens", 0),
+            classification.get("cache_read_tokens", 0),
+        )
 
-        if prompt_version == "v2_concise":
-            resolver.system_prompt = PROMPT_VERSIONS["v2_concise"]
+        resolver = ResolverAgent(self.client, version_str)
 
         start = time.time()
         result = await resolver.run(exception)
         latency = time.time() - start
 
         total_tokens = result.get("total_tokens", {})
-        cost = settings.calculate_cost(
-            "claude-sonnet-4-20250514",
+        resolver_cost = settings.calculate_cost(
+            settings.resolver_model,
             total_tokens.get("input", 0),
             total_tokens.get("output", 0),
+            result.get("cache_creation_tokens", 0),
+            result.get("cache_read_tokens", 0),
         )
 
         return {
@@ -75,12 +78,19 @@ class Evaluator:
             "reasoning": result.get("reasoning", ""),
             "tools_consulted": result.get("tools_consulted", []),
             "agent_rounds": result.get("agent_rounds", 0),
-            "tokens": total_tokens,
-            "cost_usd": cost,
+            "tokens": {
+                "classifier": classification["tokens"],
+                "resolver": total_tokens,
+            },
+            "cost_usd": classifier_cost + resolver_cost,
+            "cost_breakdown": {
+                "classifier": round(classifier_cost, 6),
+                "resolver": round(resolver_cost, 6),
+            },
             "latency": latency,
         }
 
-    async def run_single_version(self, prompt_version: str = "v1") -> dict:
+    async def run_single_version(self, prompt_version: str = "default") -> dict:
         test_exceptions = self._load_test_exceptions()
         test_subset = test_exceptions[:5]
         results = []

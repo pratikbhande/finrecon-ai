@@ -311,12 +311,20 @@ const Components = {
             const tokSpan = document.createElement('span');
             tokSpan.textContent = `Tokens: ${this.formatTokens(step.input_tokens || 0)}in / ${this.formatTokens(step.output_tokens || 0)}out`;
             meta.appendChild(tokSpan);
+            if (step.cost_usd != null) {
+                const costSpan = document.createElement('span');
+                costSpan.textContent = `Cost: $${step.cost_usd.toFixed(6)}`;
+                meta.appendChild(costSpan);
+            }
             const latSpan = document.createElement('span');
             latSpan.textContent = `Latency: ${step.latency_ms || 0}ms`;
             meta.appendChild(latSpan);
-            if (step.cache_read_tokens) {
+            if (step.cache_read_tokens || step.cache_creation_tokens) {
                 const cacheSpan = document.createElement('span');
-                cacheSpan.textContent = `Cache: ${this.formatTokens(step.cache_read_tokens)} read`;
+                const parts = [];
+                if (step.cache_creation_tokens) parts.push(`${this.formatTokens(step.cache_creation_tokens)} written`);
+                if (step.cache_read_tokens) parts.push(`${this.formatTokens(step.cache_read_tokens)} read`);
+                cacheSpan.textContent = `Cache: ${parts.join(' / ')}`;
                 meta.appendChild(cacheSpan);
             }
             div.appendChild(meta);
