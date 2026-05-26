@@ -85,11 +85,19 @@ class TraceCollector:
         self.trace.final_status = final_status
         self.trace.final_action = final_action
         self.trace.final_confidence = final_confidence
-        self.trace.total_cost_usd = settings.calculate_cost(
-            "claude-sonnet-4-20250514",
-            self.trace.total_input_tokens,
-            self.trace.total_output_tokens,
-        )
+        total_cost = 0.0
+        for step in self.trace.steps:
+            step_model = step.model or settings.resolver_model
+            step_cost = settings.calculate_cost(
+                step_model,
+                step.input_tokens,
+                step.output_tokens,
+                step.cache_creation_tokens,
+                step.cache_read_tokens,
+            )
+            step.cost_usd = step_cost
+            total_cost += step_cost
+        self.trace.total_cost_usd = total_cost
 
     async def save(self) -> None:
         db = await get_db()
@@ -115,8 +123,8 @@ class TraceCollector:
                    started_at, completed_at, latency_ms, input_tokens, output_tokens,
                    cache_creation_tokens, cache_read_tokens, request_id,
                    thinking_text, tool_calls, result, pii_fields_redacted,
-                   error, is_fallback, fallback_reason)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   cost_usd, error, is_fallback, fallback_reason)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     self.trace.trace_id, step.step_number, step.agent_name, step.model,
                     step.started_at, step.completed_at, step.latency_ms,
@@ -126,6 +134,7 @@ class TraceCollector:
                     json.dumps([tc.model_dump() for tc in step.tool_calls], default=str),
                     json.dumps(step.result, default=str),
                     json.dumps(step.pii_fields_redacted),
+                    step.cost_usd,
                     step.error, step.is_fallback, step.fallback_reason,
                 ),
             )

@@ -15,7 +15,7 @@ class ResolverAgent(BaseAgent):
     def __init__(
         self,
         client: anthropic.AsyncAnthropic,
-        prompt_version: str = "v1",
+        prompt_version: str = "",
         max_rounds: int | None = None,
     ) -> None:
         super().__init__(

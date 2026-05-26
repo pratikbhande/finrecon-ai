@@ -1,20 +1,25 @@
-Analyze the following reconciliation exception and determine the appropriate resolution.
+<task>Analyze this reconciliation exception and determine the appropriate resolution using the available tools.</task>
 
-## Exception Details
-- Exception ID: {exception_id}
-- Invoice ID: {invoice_id}
-- Invoice Amount: {currency} {invoice_amount}
-- Payment Amount: {currency} {payment_amount}
-- Vendor: {vendor_name} ({vendor_id})
-- Invoice Date: {invoice_date}
-- Payment Date: {payment_date}
-- Payment Terms: {payment_terms}
-- Transaction Reference: {transaction_ref}
+<exception>
+<exception_id>{exception_id}</exception_id>
+<classification>{exception_type}</classification>
+<invoice id="{invoice_id}">{currency} {invoice_amount}</invoice>
+<payment ref="{transaction_ref}">{currency} {payment_amount}</payment>
+<vendor name="{vendor_name}" id="{vendor_id}" />
+<invoice_date>{invoice_date}</invoice_date>
+<payment_date>{payment_date}</payment_date>
+<payment_terms>{payment_terms}</payment_terms>
+</exception>
 
-## Additional Context
+<additional_context>
 {metadata}
+</additional_context>
 
-## Classification
-This exception has been classified as: {exception_type}
-
-Use the available tools to gather evidence and determine the correct resolution. Start by looking up the invoice and payment details, then check for any applicable discount rules or vendor history.
+<instructions>
+1. Call get_invoice with invoice_id="{invoice_id}"
+2. Call get_payment with transaction_ref="{transaction_ref}"
+3. If amounts differ, call lookup_discount_rules with vendor_id="{vendor_id}"
+4. Call get_vendor_history with vendor_id="{vendor_id}"
+5. Search past resolutions if needed for precedent
+6. Call submit_resolution with your final determination
+</instructions>

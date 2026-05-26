@@ -44,6 +44,7 @@ class TraceStep(BaseModel):
     tool_calls: list[ToolCallRecord] = Field(default_factory=list)
     result: dict = Field(default_factory=dict)
     pii_fields_redacted: list[str] = Field(default_factory=list)
+    cost_usd: float = 0.0
     error: str | None = None
     is_fallback: bool = False
     fallback_reason: str | None = None

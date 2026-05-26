@@ -5,44 +5,49 @@ from datetime import datetime, timezone
 import anthropic
 
 from agents.base_agent import BaseAgent
+from config.settings import settings
 
 logger = logging.getLogger(__name__)
 
 
 class AuditorAgent(BaseAgent):
-    def __init__(self, client: anthropic.AsyncAnthropic, prompt_version: str = "v1") -> None:
+    def __init__(self, client: anthropic.AsyncAnthropic, prompt_version: str = "") -> None:
         super().__init__(
             client=client,
-            model="claude-sonnet-4-20250514",
+            model=settings.resolver_model,
             prompt_file="auditor_system.md",
             max_rounds=1,
             prompt_version=prompt_version,
         )
+        self._audit_template = self._load_template("audit_entry.md")
 
-    async def run(self, exception: dict, resolution: dict, human_decision: dict | None = None) -> dict:
+    def _build_prompt(self, exception: dict, resolution: dict, human_decision: dict | None = None) -> str:
         reviewer = "human" if human_decision else "system"
         final_action = (human_decision or {}).get("action", resolution.get("action", "escalate"))
+        human_notes = (human_decision or {}).get("notes", "N/A") if human_decision else "N/A"
 
-        user_content = (
-            f"## Exception Summary\n"
-            f"Exception ID: {exception.get('id')}\n"
-            f"Invoice: {exception.get('invoice_id')} — {exception.get('currency', 'INR')} {exception.get('invoice_amount', 0):,.2f}\n"
-            f"Payment: {exception.get('transaction_ref')} — {exception.get('currency', 'INR')} {exception.get('payment_amount', 0):,.2f}\n"
-            f"Vendor: {exception.get('vendor_name')} ({exception.get('vendor_id')})\n"
-            f"Type: {exception.get('type', 'unknown')}\n\n"
-            f"## AI Resolution\n"
-            f"Action: {resolution.get('action')}\n"
-            f"Confidence: {resolution.get('confidence_score')}\n"
-            f"Reasoning: {resolution.get('reasoning')}\n"
-            f"Evidence: {json.dumps(resolution.get('evidence', []))}\n"
-            f"Tools: {json.dumps(resolution.get('tools_consulted', []))}\n\n"
-            f"## Final Decision\n"
-            f"Reviewer: {reviewer}\n"
-            f"Final Action: {final_action}\n"
+        return self._audit_template.format(
+            exception_id=exception.get("id", "N/A"),
+            exception_type=exception.get("type", "unknown"),
+            invoice_id=exception.get("invoice_id", "N/A"),
+            invoice_amount=f"{exception.get('invoice_amount', 0):,.2f}",
+            payment_amount=f"{exception.get('payment_amount', 0):,.2f}",
+            currency=exception.get("currency", "INR"),
+            transaction_ref=exception.get("transaction_ref", "N/A"),
+            vendor_name=exception.get("vendor_name", "N/A"),
+            vendor_id=exception.get("vendor_id", "N/A"),
+            resolution_action=resolution.get("action", "N/A"),
+            confidence_score=resolution.get("confidence_score", 0),
+            reasoning=resolution.get("reasoning", "N/A"),
+            evidence=json.dumps(resolution.get("evidence", [])),
+            tools_consulted=json.dumps(resolution.get("tools_consulted", [])),
+            reviewer=reviewer,
+            final_action=final_action,
+            human_notes=human_notes,
         )
 
-        if human_decision:
-            user_content += f"Human Notes: {human_decision.get('notes', 'N/A')}\n"
+    async def run(self, exception: dict, resolution: dict, human_decision: dict | None = None) -> dict:
+        user_content = self._build_prompt(exception, resolution, human_decision)
 
         try:
             response = await self.client.messages.create(

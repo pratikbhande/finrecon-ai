@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS trace_steps (
     result JSON,
     pii_fields_redacted JSON,
     error TEXT,
+    cost_usd REAL DEFAULT 0.0,
     is_fallback BOOLEAN DEFAULT FALSE,
     fallback_reason TEXT
 );

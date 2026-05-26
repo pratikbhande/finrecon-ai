@@ -20,7 +20,7 @@ class BaseAgent(ABC):
         model: str,
         prompt_file: str,
         max_rounds: int | None = None,
-        prompt_version: str = "v1",
+        prompt_version: str = "",
     ) -> None:
         self.client = client
         self.model = model
@@ -31,14 +31,15 @@ class BaseAgent(ABC):
         self.tool_handlers: dict[str, Any] = {}
 
     @staticmethod
-    def _load_prompt(filename: str, version: str = "v1") -> str:
-        versioned_path = settings.prompts_dir / "system" / version / filename
-        if versioned_path.exists():
-            return versioned_path.read_text(encoding="utf-8")
-        legacy_path = settings.prompts_dir / "system" / filename
-        if legacy_path.exists():
-            return legacy_path.read_text(encoding="utf-8")
-        raise FileNotFoundError(f"Prompt not found: {versioned_path} or {legacy_path}")
+    def _load_prompt(filename: str, version: str = "") -> str:
+        if version:
+            versioned_path = settings.prompts_dir / "system" / version / filename
+            if versioned_path.exists():
+                return versioned_path.read_text(encoding="utf-8")
+        root_path = settings.prompts_dir / "system" / filename
+        if root_path.exists():
+            return root_path.read_text(encoding="utf-8")
+        raise FileNotFoundError(f"Prompt not found: {root_path}")
 
     @staticmethod
     def _load_template(filename: str) -> str:
